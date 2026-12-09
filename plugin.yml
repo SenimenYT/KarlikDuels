@@ -1,0 +1,31 @@
+name: KarlikDuels
+version: 1.1.0
+main: ru.karlik.duels.KarlikDuels
+api-version: '1.21'
+softdepend: [Essentials, EssentialsX, LuckPerms]
+commands:
+  arena:
+    description: Управление аренами KarlikDuels
+    usage: /arena
+  duel:
+    description: Система дуэлей KarlikDuels
+    usage: /duel
+permissions:
+  karlikduels.use:
+    default: true
+  karlikduels.accept:
+    default: true
+  karlikduels.deny:
+    default: true
+  karlikduels.arena:
+    default: op
+  karlikduels.admin:
+    default: op
+    children:
+      karlikduels.arena: true
+      karlikduels.bypass: true
+      karlikduels.use: true
+      karlikduels.accept: true
+      karlikduels.deny: true
+  karlikduels.bypass:
+    default: op

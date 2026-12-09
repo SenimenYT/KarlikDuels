@@ -1,0 +1,17 @@
+settings:
+  invitation-seconds: 30
+  countdown-seconds: 5
+  duel-item-give-on-join: true
+  duel-item-name: '&bДуэли'
+  lobby-world: '' # пусто = вернуть игроков на места, откуда они начали дуэль
+  lobby-x: 0
+  lobby-y: 80
+  lobby-z: 0
+maps:
+  default:
+    display-name: '&eОсновная карта'
+    icon: GRASS_BLOCK
+kits:
+  d1:
+    display-name: '&6Незер'
+    icon: NETHERITE_CHESTPLATE
