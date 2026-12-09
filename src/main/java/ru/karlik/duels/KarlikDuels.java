@@ -150,6 +150,10 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
     }
 
     private void giveDuelItem(Player p) {
+        if (duels.containsKey(p.getUniqueId())) {
+            removeDuelItems(p);
+            return;
+        }
         String allowedWorld = getConfig().getString("settings.duel-item-world", "DUELS");
         if (allowedWorld == null || !p.getWorld().getName().equalsIgnoreCase(allowedWorld)) {
             removeDuelItems(p);
@@ -237,16 +241,25 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
     public void onPrepareAnvil(PrepareAnvilEvent e) {
         if (!(e.getView() instanceof AnvilView av)) return;
         if (!e.getView().getTitle().equals(MENU_ANVIL)) return;
+
         String name = av.getRenameText();
-        if (name == null || name.isBlank()) return;
+        if (name == null || name.isBlank()) {
+            e.setResult(null);
+            av.setRepairCost(0);
+            av.setMaximumRepairCost(0);
+            return;
+        }
+
         ItemStack result = new ItemStack(Material.NAME_TAG);
         ItemMeta meta = result.getItemMeta();
         if (meta != null) {
-            meta.setDisplayName(name);
+            meta.setDisplayName(name.trim());
             result.setItemMeta(meta);
         }
         e.setResult(result);
+        // Переименование в меню вызова не должно требовать уровни опыта.
         av.setRepairCost(0);
+        av.setMaximumRepairCost(0);
     }
 
     @EventHandler
@@ -254,17 +267,38 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
         if (!(e.getWhoClicked() instanceof Player p)) return;
         String title = e.getView().getTitle();
         if (title.equals(MENU_ANVIL)) {
-            if (e.getRawSlot() == 2 && e.getView() instanceof AnvilView av) {
+            // Запрещаем перемещение предметов из/в нашу наковальню.
+            if (e.getRawSlot() != 2) {
                 e.setCancelled(true);
-                String name = av.getRenameText();
+                return;
+            }
+
+            e.setCancelled(true);
+            if (!(e.getView() instanceof AnvilView av)) return;
+
+            ItemStack result = e.getView().getTopInventory().getItem(2);
+            String name = null;
+            if (result != null && result.hasItemMeta()) {
+                ItemMeta resultMeta = result.getItemMeta();
+                if (resultMeta != null && resultMeta.hasDisplayName()) {
+                    name = ChatColor.stripColor(resultMeta.getDisplayName());
+                }
+            }
+            if (name == null || name.isBlank()) name = av.getRenameText();
+            final String enteredName = name == null ? "" : name.trim();
+
+            // Обрабатываем после завершения InventoryClickEvent, чтобы наковальня
+            // не успела забрать результат и меню гарантированно открылось.
+            Bukkit.getScheduler().runTask(this, () -> {
                 p.closeInventory();
-                if (name == null || name.isBlank()) {
-                    msg(p, "not-online");
+                if (enteredName.isBlank()) {
+                    p.sendMessage(color("&cСначала введи ник игрока."));
                     return;
                 }
-                Player target = Bukkit.getPlayerExact(name);
+
+                Player target = Bukkit.getPlayerExact(enteredName);
                 if (target == null) {
-                    msg(p, "not-online");
+                    p.sendMessage(color("&cИгрок &f" + enteredName + " &cне найден или не в сети."));
                     return;
                 }
                 if (target.equals(p)) {
@@ -275,11 +309,10 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
                     msg(p, "already-busy");
                     return;
                 }
+
                 setups.put(p.getUniqueId(), new Setup(target.getUniqueId()));
                 openKitMenu(p);
-            } else {
-                e.setCancelled(true);
-            }
+            });
             return;
         }
         if (title.equals(MENU_KIT)) {
@@ -609,6 +642,9 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
         Duel d = new Duel(one.getUniqueId(), two.getUniqueId(), a);
         duels.put(one.getUniqueId(), d);
         duels.put(two.getUniqueId(), d);
+        // На время боя предмет открытия меню дуэлей недоступен.
+        removeDuelItems(one);
+        removeDuelItems(two);
         countdown(d, one, two, getConfig().getInt("settings.countdown-seconds", 5));
     }
 
@@ -807,4 +843,3 @@ public final class KarlikDuels extends JavaPlugin implements Listener, CommandEx
         }
     }
 }
-
